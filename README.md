@@ -4,6 +4,7 @@
 [![Solana Devnet](https://img.shields.io/badge/Solana-Devnet-10b981.svg)](https://solscan.io/account/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet)
 
 **Live Interactive Terminal:** <https://seois011011-hue.github.io/solana-perppm/>
+**Demo Video (1080p MP4):** <https://github.com/seois011011-hue/solana-perppm/releases/download/v1.0.0/perppm-demo.mp4>
 
 `PerpPM` bridges **crypto perpetual futures** and **Paradigm's dynamic prediction-market AMM (`pm-AMM` by PREDICT)** on Solana Devnet (`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`). It continuously scans hundreds of live on-chain Devnet `pm-AMM` binary markets, prices them with Black-Scholes / funding-carry digital option fair values derived from a **4-venue Perps + Spot consensus oracle** (`Binance Futures`, `Hyperliquid`, `Lighter`, `Coinbase Spot`), identifies **2%-fee-adjusted arbitrage edges**, sizes **delta-neutral perp hedges**, and provides **1-tap Devnet burner-wallet trading** plus a CLI auto-resolver.
 

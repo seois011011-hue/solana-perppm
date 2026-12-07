@@ -41,10 +41,12 @@ const state = {
   onlyEdge: false,
   search: "",
   sortBy: "SCORE",
+  showAllRows: false,
   tradeTab: "usdcToYes",
   tradeAmountUsdc: 25,
   hedgePosUsdc: 100,
   volOverridePct: null,
+  importOpen: false,
   statusMsg: null,
   statusKind: "ok",
   busyAction: false,
@@ -172,11 +174,11 @@ function evaluateMarket(rawItem, snap, nowSecs) {
 
 function buildCurveSvg(mkt, fairProb) {
   const W = 520;
-  const H = 188;
+  const H = 224;
   const padL = 38;
   const padR = 14;
-  const padT = 16;
-  const padB = 26;
+  const padT = 34;
+  const padB = 46;
   const cw = W - padL - padR;
   const ch = H - padT - padB;
 
@@ -201,6 +203,7 @@ function buildCurveSvg(mkt, fairProb) {
   const xFair = padL + fairProb * cw;
   const feeLo = padL + Math.max(0.01, mkt.marketPrice * 0.98) * cw;
   const feeHi = padL + Math.min(0.99, mkt.marketPrice + (1 - mkt.marketPrice) * 0.02) * cw;
+  const labelX = (x) => Math.max(padL, Math.min(x + 4, W - padR - 102));
 
   return `
     <svg viewBox="0 0 ${W} ${H}" class="svg-box" role="img" aria-label="Dynamic pm-AMM Pool Value Curve">
@@ -211,12 +214,12 @@ function buildCurveSvg(mkt, fairProb) {
       <line x1="${xPm.toFixed(1)}" y1="${padT}" x2="${xPm.toFixed(1)}" y2="${padT + ch}" stroke="#22d3ee" stroke-width="2" />
       <line x1="${xFair.toFixed(1)}" y1="${padT}" x2="${xFair.toFixed(1)}" y2="${padT + ch}" stroke="#10b981" stroke-width="2" stroke-dasharray="4 2" />
       <line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="#334155" />
-      <text x="${padL}" y="${H - 7}" fill="#8b9bb4" font-size="10" font-family="JetBrains Mono">0%</text>
-      <text x="${padL + cw * 0.5 - 10}" y="${H - 7}" fill="#8b9bb4" font-size="10" font-family="JetBrains Mono">50%</text>
-      <text x="${W - padR - 24}" y="${H - 7}" fill="#8b9bb4" font-size="10" font-family="JetBrains Mono">100%</text>
-      <text x="${Math.min(xPm + 4, W - 95).toFixed(1)}" y="${padT + 12}" fill="#22d3ee" font-size="10" font-family="JetBrains Mono">pm-AMM ${(mkt.marketPrice * 100).toFixed(1)}%</text>
-      <text x="${Math.max(padL + 2, Math.min(xFair + 4, W - 95)).toFixed(1)}" y="${padT + 26}" fill="#10b981" font-size="10" font-family="JetBrains Mono">Perp ${(fairProb * 100).toFixed(1)}%</text>
-      <text x="${padL + 4}" y="${padT + ch - 6}" fill="#94a3b8" font-size="9" font-family="JetBrains Mono">V(P)=L_eff*phi(Phi^-1(P)) | 2% fee band shaded</text>
+      <text x="${labelX(xPm).toFixed(1)}" y="13" fill="#22d3ee" font-size="10" font-family="JetBrains Mono">pm-AMM ${(mkt.marketPrice * 100).toFixed(1)}%</text>
+      <text x="${labelX(xFair).toFixed(1)}" y="26" fill="#10b981" font-size="10" font-family="JetBrains Mono">Perp ${(fairProb * 100).toFixed(1)}%</text>
+      <text x="${padL}" y="${padT + ch + 15}" fill="#8b9bb4" font-size="10" font-family="JetBrains Mono">0%</text>
+      <text x="${padL + cw * 0.5 - 10}" y="${padT + ch + 15}" fill="#8b9bb4" font-size="10" font-family="JetBrains Mono">50%</text>
+      <text x="${W - padR - 26}" y="${padT + ch + 15}" fill="#8b9bb4" font-size="10" font-family="JetBrains Mono">100%</text>
+      <text x="${padL}" y="${H - 8}" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono">V(P) = L_eff * phi(Phi^-1(P))  |  2% fee band shaded</text>
     </svg>
   `;
 }
@@ -248,6 +251,12 @@ function getFilteredMarkets() {
   return sorted;
 }
 
+function syncRecommendedTab(mkt) {
+  if (!mkt) return;
+  if (mkt.edge.action === "BUY_NO") state.tradeTab = "usdcToNo";
+  else if (mkt.edge.action === "BUY_YES") state.tradeTab = "usdcToYes";
+}
+
 function selectedMarket() {
   const found = state.markets.find((m) => m.pda === state.selectedPda);
   if (found) return found;
@@ -256,12 +265,20 @@ function selectedMarket() {
 }
 
 function render() {
+  const prevActive = document.activeElement;
+  const prevId = prevActive?.id || null;
+  const prevStart = typeof prevActive?.selectionStart === "number" ? prevActive.selectionStart : null;
+  const prevEnd = typeof prevActive?.selectionEnd === "number" ? prevActive.selectionEnd : null;
   const snap = state.snapshot;
   const pub = state.burnerKp.publicKey.toBase58();
   const shortPub = `${pub.slice(0, 4)}…${pub.slice(-4)}`;
   const filtered = getFilteredMarkets();
+  const shownRows = state.showAllRows ? filtered : filtered.slice(0, 45);
   const sel = selectedMarket();
-  if (sel && sel.pda !== state.selectedPda) state.selectedPda = sel.pda;
+  if (sel && sel.pda !== state.selectedPda) {
+    state.selectedPda = sel.pda;
+    syncRecommendedTab(sel);
+  }
 
   // Dynamic vol slider & hedge calculations for selected market
   const activeVolPct = sel
@@ -343,6 +360,16 @@ function render() {
           <button class="btn" id="btn-refresh" ${state.loadingChain ? "disabled" : ""}>${state.loadingChain ? "Syncing…" : "Refresh Chain"}</button>
         </div>
       </header>
+      ${
+        state.importOpen
+          ? `<div class="toast" style="margin:0 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="mono" style="font-size:11px;color:var(--muted);">Devnet Base58 Key (never paste mainnet keys):</span>
+              <input id="import-key-input" class="input" type="password" placeholder="Paste Devnet base58 secret key" style="flex:1;min-width:220px;" />
+              <button class="btn btn-primary" id="btn-import-submit">Import</button>
+              <button class="btn" id="btn-import-cancel">Cancel</button>
+            </div>`
+          : ""
+      }
 
       ${state.statusMsg ? `<div class="toast ${state.statusKind}">${escapeHtml(state.statusMsg)}</div>` : ""}
 
@@ -384,7 +411,7 @@ function render() {
               )
               .join("")}
             <button class="tab-btn ${state.onlyEdge ? "active" : ""}" id="btn-edge-filter">Actionable Edge Only</button>
-            <input id="search-box" class="input" type="text" placeholder="Filter strike / PDA…" value="${escapeHtml(state.search)}" style="flex:1;min-width:140px;" />
+            <input id="search-box" class="input" type="text" placeholder="Filter strike / PDA" value="${escapeHtml(state.search)}" style="flex:1;min-width:175px;" />
             <select id="sort-select" class="input">
               <option value="SCORE" ${state.sortBy === "SCORE" ? "selected" : ""}>Sort: Best Composite</option>
               <option value="EDGE" ${state.sortBy === "EDGE" ? "selected" : ""}>Sort: Net Edge %</option>
@@ -410,8 +437,7 @@ function render() {
                 ${
                   filtered.length === 0
                     ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px;">${state.loadingChain ? "Fetching live Solana Devnet markets via @pm-amm/sdk…" : "No matching markets found."}</td></tr>`
-                    : filtered
-                        .slice(0, 45)
+                    : shownRows
                         .map((m) => {
                           const edgeClass =
                             m.edge.action === "BUY_YES"
@@ -434,7 +460,10 @@ function render() {
                             </tr>
                           `;
                         })
-                        .join("")
+                        .join("") +
+                      (filtered.length > 45
+                        ? `<tr><td colspan="7" class="mono" style="text-align:center;color:var(--muted);padding:10px;">Showing ${shownRows.length} of ${filtered.length} liquid markets <button class="tab-btn" id="btn-toggle-rows" style="margin-left:8px;">${state.showAllRows ? "Show top 45" : `Show all ${filtered.length}`}</button></td></tr>`
+                        : "")
                 }
               </tbody>
             </table>
@@ -577,6 +606,15 @@ function render() {
   `;
 
   bindEvents(sel, selOpt, selQuote, userHedge);
+  if (prevId) {
+    const nextEl = document.getElementById(prevId);
+    if (nextEl) {
+      nextEl.focus({ preventScroll: true });
+      if (prevStart !== null && prevEnd !== null && typeof nextEl.setSelectionRange === "function") {
+        nextEl.setSelectionRange(prevStart, prevEnd);
+      }
+    }
+  }
 }
 
 function bindEvents(sel, selOpt, selQuote, userHedge) {
@@ -599,12 +637,25 @@ function bindEvents(sel, selOpt, selQuote, userHedge) {
     render();
   });
 
-  document.getElementById("btn-import")?.addEventListener("click", async () => {
-    const k = window.prompt("Paste Devnet base58 secret key (never paste mainnet keys):");
+  document.getElementById("btn-import")?.addEventListener("click", () => {
+    state.importOpen = !state.importOpen;
+    render();
+    document.getElementById("import-key-input")?.focus();
+  });
+
+  document.getElementById("btn-import-cancel")?.addEventListener("click", () => {
+    state.importOpen = false;
+    render();
+  });
+
+  document.getElementById("btn-import-submit")?.addEventListener("click", async () => {
+    const inp = document.getElementById("import-key-input");
+    const k = inp?.value?.trim();
     if (!k) return;
     try {
       state.burnerKp = importBurner(k);
       state.balances = await getBalances(connection, state.burnerKp.publicKey);
+      state.importOpen = false;
       state.statusKind = "ok";
       state.statusMsg = `Imported Devnet burner ${state.burnerKp.publicKey.toBase58().slice(0, 8)}…`;
     } catch (e) {
@@ -648,10 +699,17 @@ function bindEvents(sel, selOpt, selQuote, userHedge) {
   document.querySelectorAll("tr.market-row").forEach((tr) => {
     tr.addEventListener("click", () => {
       state.selectedPda = tr.dataset.pda;
+      const picked = state.markets.find((m) => m.pda === tr.dataset.pda);
+      syncRecommendedTab(picked);
       state.volOverridePct = null;
       state.lastTxSig = null;
       render();
     });
+  });
+
+  document.getElementById("btn-toggle-rows")?.addEventListener("click", () => {
+    state.showAllRows = !state.showAllRows;
+    render();
   });
 
   document.querySelectorAll("[data-tab]").forEach((btn) => {
@@ -760,7 +818,10 @@ async function refreshAll() {
     }
     parsed.sort((a, b) => b.score - a.score);
     state.markets = parsed;
-    if (!state.selectedPda && parsed[0]) state.selectedPda = parsed[0].pda;
+    if (!state.selectedPda && parsed[0]) {
+      state.selectedPda = parsed[0].pda;
+      syncRecommendedTab(parsed[0]);
+    }
   } catch (e) {
     state.statusKind = "err";
     state.statusMsg = `Sync error: ${e instanceof Error ? e.message : String(e)}`;
