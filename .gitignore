@@ -1,0 +1,6 @@
+node_modules/
+devnet-builder.local.json
+*.local.json
+.env
+.env.*
+.DS_Store

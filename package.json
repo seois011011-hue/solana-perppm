@@ -1,0 +1,25 @@
+{
+  "name": "solana-perppm",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "PerpPM: Solana Perps x Paradigm dynamic pm-AMM arbitrage, delta-hedging & multi-venue oracle resolution terminal",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test tests/perppm.test.mjs",
+    "seed:devnet": "node cli/devnet-seed.cjs",
+    "oracle:check": "node cli/oracle-resolver.cjs --dry-run"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.0.1",
+    "@pm-amm/sdk": "^0.2.0",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "bs58": "^6.0.0",
+    "buffer": "^6.0.3"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}
