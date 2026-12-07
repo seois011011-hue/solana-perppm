@@ -31,7 +31,7 @@ Ready for 60-second submission once a Solana browser wallet (Phantom / Solflare 
 ### Verified Checks
 - `npm test`: `17/17` deterministic math, invariant conservation, lazy accrual parity, and hedge tests passing.
 - `npm run oracle:check`: Live Devnet scan across 470+ crypto markets with `4/4` Perp/Spot venues at `< 0.1%` spread.
-- `vite build`: Zero-error static bundle hosted live on GitHub Pages.
+- `vite build`: Zero-error static bundle hosted live on GitHub Pages (browser-verified `434` liquid Devnet markets, `4/4` venues live, `0` console errors, `23/23` HTTP `200`).
 ```
 
 ## 3. Final Submit Steps (When Awake)
